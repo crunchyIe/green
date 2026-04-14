@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GreenMiles – Walk, Cycle & Hike Planner Delhi</title>
+
+  <!-- Leaflet map library (loaded from CDN, no install needed) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Our stylesheet -->
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+
+  <!-- ====== NAVBAR ====== -->
+  <header>
+    <nav class="navbar">
+      <div class="nav-brand">
+        <span class="brand-icon">🌿</span>
+        <span class="brand-name">GreenMiles</span>
+      </div>
+      <ul class="nav-links">
+        <li><a href="#planner">Planner</a></li>
+        <li><a href="#conditions">Conditions</a></li>
+        <li><a href="#safety">Safety</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- ====== MAIN ====== -->
+  <main>
+
+    <!-- SECTION 1: Map + Route Planner -->
+    <section id="planner" class="section">
+      <div class="planner-grid">
+
+        <!-- Interactive Map -->
+        <div class="map-wrapper">
+          <div id="map"></div>
+          <button id="gps-btn" class="gps-button" onclick="toggleGPS()">
+            📍 Enable GPS
+          </button>
+        </div>
+
+        <!-- Route Planning Panel -->
+        <div class="panel">
+          <h2 class="panel-title">Plan Your Route</h2>
+
+          <!-- Travel mode buttons -->
+          <div class="mode-selector">
+            <button class="mode-btn active" data-mode="walk" onclick="selectMode(this)">🚶 Walk</button>
+            <button class="mode-btn" data-mode="cycle" onclick="selectMode(this)">🚴 Cycle</button>
+            <button class="mode-btn" data-mode="hike" onclick="selectMode(this)">🏔️ Hike</button>
+          </div>
+
+          <!-- Address inputs -->
+          <div class="form-group">
+            <label for="start-input">Start Point</label>
+            <input type="text" id="start-input"
+              placeholder="e.g. Connaught Place, Delhi"
+              onkeydown="if(event.key==='Enter') findRoute()" />
+          </div>
+          <div class="form-group">
+            <label for="end-input">Destination</label>
+            <input type="text" id="end-input"
+              placeholder="e.g. India Gate, Delhi"
+              onkeydown="if(event.key==='Enter') findRoute()" />
+          </div>
+
+          <button class="btn-primary" id="find-btn" onclick="findRoute()">
+            🔍 Find Route
+          </button>
+
+          <!-- Route result (distance + time) -->
+          <div id="route-result" class="route-result hidden">
+            <div class="route-stat"><span>📏</span><span id="route-distance">—</span></div>
+            <div class="route-stat"><span>⏱️</span><span id="route-time">—</span></div>
+          </div>
+
+          <!-- Error message -->
+          <div id="route-error" class="error-msg hidden"></div>
+
+          <!-- Popular routes -->
+          <div class="popular-routes">
+            <h3>Popular Routes in Delhi</h3>
+            <div class="route-card" onclick="loadPopularRoute('Lodhi Garden, Delhi','Humayun Tomb, Delhi')">
+              <strong>Lodhi Garden → Humayun's Tomb</strong>
+              <span>Walk · ~3.5 km</span>
+            </div>
+            <div class="route-card" onclick="loadPopularRoute('India Gate, Delhi','Rashtrapati Bhavan, Delhi')">
+              <strong>India Gate → Rashtrapati Bhavan</strong>
+              <span>Cycle · ~4.2 km</span>
+            </div>
+            <div class="route-card" onclick="loadPopularRoute('Sanjay Van, Delhi','Qutub Minar, Delhi')">
+              <strong>Sanjay Van → Qutub Minar</strong>
+              <span>Hike · ~6.0 km</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: Live Conditions -->
+    <section id="conditions" class="section conditions-section">
+      <div class="section-header">
+        <h2>Today's Conditions in Delhi</h2>
+        <p>Live weather and air quality — updated in real time</p>
+      </div>
+
+      <div id="conditions-loading" class="loading-msg">Loading conditions...</div>
+
+      <div id="conditions-grid" class="conditions-grid hidden">
+
+        <!-- Travel Score ring -->
+        <div class="cond-card score-card">
+          <div class="score-ring">
+            <svg viewBox="0 0 100 100" width="110" height="110">
+              <circle cx="50" cy="50" r="40" fill="none" stroke="#d1fae5" stroke-width="10"/>
+              <circle id="score-circle" cx="50" cy="50" r="40" fill="none" stroke="#16a34a"
+                stroke-width="10" stroke-linecap="round"
+                stroke-dasharray="251.2" stroke-dashoffset="251.2"
+                transform="rotate(-90 50 50)"/>
+            </svg>
+            <div class="score-text">
+              <span id="score-value">—</span>
+              <small>/10</small>
+            </div>
+          </div>
+          <p class="score-label">Travel Score</p>
+          <p id="score-note" class="score-note"></p>
+        </div>
+
+        <!-- Weather card -->
+        <div class="cond-card">
+          <h3>🌤️ Weather</h3>
+          <div class="cond-row"><span>Temperature</span>  <strong id="w-temp">—</strong></div>
+          <div class="cond-row"><span>Feels Like</span>   <strong id="w-feels">—</strong></div>
+          <div class="cond-row"><span>Humidity</span>     <strong id="w-humidity">—</strong></div>
+          <div class="cond-row"><span>Wind</span>         <strong id="w-wind">—</strong></div>
+          <div class="cond-row"><span>Rain Chance</span>  <strong id="w-rain">—</strong></div>
+          <div class="cond-row"><span>Description</span>  <strong id="w-desc">—</strong></div>
+        </div>
+
+        <!-- AQI card -->
+        <div class="cond-card">
+          <h3>💨 Air Quality (India NAQI)</h3>
+          <div id="aqi-badge" class="aqi-badge">—</div>
+          <div class="cond-row"><span>India NAQI</span>  <strong id="aqi-value">—</strong></div>
+          <div class="cond-row"><span>PM2.5</span>       <strong id="aqi-pm25">—</strong></div>
+          <p id="aqi-advice" class="aqi-advice"></p>
+        </div>
+
+      </div>
+
+      <p id="safety-note" class="safety-note hidden"></p>
+    </section>
+
+    <!-- SECTION 3: Safety Checklist -->
+    <section id="safety" class="section">
+      <div class="section-header">
+        <h2>Safety &amp; Gear Checklist</h2>
+        <p>Tick off your gear before every trip</p>
+      </div>
+
+      <div class="checklist-tabs">
+        <button class="tab-btn active" onclick="switchTab('walk', this)">🚶 Walking</button>
+        <button class="tab-btn" onclick="switchTab('cycle', this)">🚴 Cycling</button>
+        <button class="tab-btn" onclick="switchTab('hike', this)">🏔️ Hiking</button>
+      </div>
+
+      <div id="checklist-walk" class="checklist">
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Reflective clothing or hi-vis vest</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Water bottle (at least 500 ml)</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Fully charged phone</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Comfortable walking shoes</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Check weather forecast before going</label>
+      </div>
+
+      <div id="checklist-cycle" class="checklist hidden">
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Helmet (required!)</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Front white light + rear red light</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Reflective jacket or vest</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Water bottle</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Fully charged phone</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Pump and basic repair kit</label>
+      </div>
+
+      <div id="checklist-hike" class="checklist hidden">
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Sturdy hiking shoes or boots</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Water (1–2 litres minimum)</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Energy snacks or packed food</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Offline / downloaded trail map</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Tell someone your route and return time</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Basic first aid kit</label>
+        <label class="check-item"><input type="checkbox" onchange="updateProgress()" /> Sunscreen and hat</label>
+      </div>
+
+      <div class="checklist-progress">
+        <div id="progress-bar-fill" class="progress-fill" style="width:0%"></div>
+      </div>
+      <p id="progress-text" class="progress-text">0 of 5 items checked</p>
+    </section>
+
+  </main>
+
+  <!-- ====== FOOTER ====== -->
+  <footer>
+    <p>GreenMiles — GPS-Aware Route Planner for Delhi</p>
+    <p class="footer-sub">
+      Map: <a href="https://www.openstreetmap.org" target="_blank">OpenStreetMap</a> &bull;
+      Weather: <a href="https://open-meteo.com" target="_blank">Open-Meteo</a> &bull;
+      Routing: <a href="https://project-osrm.org" target="_blank">OSRM</a>
+    </p>
+  </footer>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Our app logic -->
+  <script src="./app.js"></script>
+
+</body>
+</html>
